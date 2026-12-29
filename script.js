@@ -111,90 +111,87 @@ renderMovies();
 
 // Навигација со далечинско
 
-// Philips TV - навигација со далечинско
-document.addEventListener("keydown", function(event) {
-  const keyMap = {
-    37: "ArrowLeft",
-    38: "ArrowUp",
-    39: "ArrowRight",
-    40: "ArrowDown",
-    13: "Enter"
-  };
 
-  const key = event.key || keyMap[event.keyCode];
+/* BrowseHere - Netflix стил навигација */
 
-  const elements = Array.from(
-    document.querySelectorAll(
-      'button, a, input, .movie'
-    )
-  ).filter(el =>
+let tvIndex = 0;
+let tvMoveLock = false;
+
+function tvElements() {
+  return [...document.querySelectorAll(
+    'button, a, input, .movie'
+  )].filter(el =>
     el.offsetWidth > 0 &&
     el.offsetHeight > 0
   );
+}
 
-  if (!elements.length) return;
+function tvFocus(index) {
+  const items = tvElements();
 
-  let current = elements.indexOf(document.activeElement);
+  if (!items.length) return;
 
-  if (key === "Enter") {
-    if (current >= 0) {
-      event.preventDefault();
-      elements[current].click();
-    }
-    return;
-  }
+  tvIndex = Math.max(0, Math.min(index, items.length - 1));
+
+  items[tvIndex].focus();
+  items[tvIndex].scrollIntoView({
+    behavior: "smooth",
+    block: "center",
+    inline: "center"
+  });
+}
+
+document.addEventListener("keydown", function(e) {
+  const key = e.key;
 
   if (
-    !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)
+    key !== "ArrowLeft" &&
+    key !== "ArrowRight" &&
+    key !== "ArrowUp" &&
+    key !== "ArrowDown"
   ) return;
 
-  event.preventDefault();
+  e.preventDefault();
 
-  if (current === -1) {
-    elements[0].focus();
-    return;
-  }
+  if (tvMoveLock) return;
 
-  const rect = elements[current].getBoundingClientRect();
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
+  tvMoveLock = true;
 
-  let candidates = elements
-    .map(el => {
-      const r = el.getBoundingClientRect();
-      return {
-        el,
-        x: r.left + r.width / 2,
-        y: r.top + r.height / 2
-      };
-    })
-    .filter(item => item.el !== elements[current]);
+  const items = tvElements();
+  const current = items.indexOf(document.activeElement);
 
-  candidates = candidates.filter(item => {
-    if (key === "ArrowRight") return item.x > x + 5;
-    if (key === "ArrowLeft") return item.x < x - 5;
-    if (key === "ArrowDown") return item.y > y + 5;
-    if (key === "ArrowUp") return item.y < y - 5;
-    return false;
-  });
+  if (current >= 0) tvIndex = current;
 
-  candidates.sort((a, b) => {
-    const distance = item =>
-      Math.hypot(item.x - x, item.y - y);
+  let next = tvIndex;
 
-    return distance(a) - distance(b);
-  });
+  if (key === "ArrowRight") next++;
+  if (key === "ArrowLeft") next--;
+  if (key === "ArrowDown") next += 2;
+  if (key === "ArrowUp") next -= 2;
 
-  if (candidates.length) {
-    candidates[0].el.focus();
-    candidates[0].el.scrollIntoView({
-      block: "nearest",
-      behavior: "smooth"
-    });
+  tvFocus(next);
+
+  setTimeout(() => {
+    tvMoveLock = false;
+  }, 180);
+});
+
+document.addEventListener("keyup", function(e) {
+  if (e.key === "ArrowLeft" ||
+      e.key === "ArrowRight" ||
+      e.key === "ArrowUp" ||
+      e.key === "ArrowDown") {
+    tvMoveLock = false;
   }
 });
 
-      inline: "nearest"
-    });
+document.addEventListener("keydown", function(e) {
+  if (e.key === "Enter") {
+    const active = document.activeElement;
+
+    if (active && active.matches("button, a, .movie")) {
+      e.preventDefault();
+      active.click();
+    }
   }
 });
