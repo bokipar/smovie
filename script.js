@@ -110,109 +110,90 @@ setInterval(updateClock, 30000);
 renderMovies();
 
 // Навигација со далечинско
-function getFocusableElements() {
-  return [...document.querySelectorAll(
-    'button, a, input, .movie'
-  )].filter(el =>
-    el.offsetParent !== null &&
-    !el.disabled
+
+// Philips TV - навигација со далечинско
+document.addEventListener("keydown", function(event) {
+  const keyMap = {
+    37: "ArrowLeft",
+    38: "ArrowUp",
+    39: "ArrowRight",
+    40: "ArrowDown",
+    13: "Enter"
+  };
+
+  const key = event.key || keyMap[event.keyCode];
+
+  const elements = Array.from(
+    document.querySelectorAll(
+      'button, a, input, .movie'
+    )
+  ).filter(el =>
+    el.offsetWidth > 0 &&
+    el.offsetHeight > 0
   );
-}
 
-document.addEventListener("keydown", event => {
-  const key = event.key;
+  if (!elements.length) return;
 
-  // OK / Enter
-  if (
-    key === "Enter" ||
-    key === " " ||
-    key === "Go" ||
-    key === "Accept"
-  ) {
-    const active = document.activeElement;
+  let current = elements.indexOf(document.activeElement);
 
-    if (
-      active &&
-      active.matches("button, a, .movie")
-    ) {
+  if (key === "Enter") {
+    if (current >= 0) {
       event.preventDefault();
-      active.click();
+      elements[current].click();
     }
-
     return;
   }
 
-  const directions = {
-    ArrowUp: "up",
-    ArrowDown: "down",
-    ArrowLeft: "left",
-    ArrowRight: "right"
-  };
-
-  const direction = directions[key];
-  if (!direction) return;
+  if (
+    !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)
+  ) return;
 
   event.preventDefault();
 
-  const elements = getFocusableElements();
-  const current = document.activeElement;
-
-  if (!elements.includes(current)) {
-    elements[0]?.focus();
+  if (current === -1) {
+    elements[0].focus();
     return;
   }
 
-  const a = current.getBoundingClientRect();
-  const ax = a.left + a.width / 2;
-  const ay = a.top + a.height / 2;
+  const rect = elements[current].getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
 
-  let best = null;
-  let bestScore = Infinity;
+  let candidates = elements
+    .map(el => {
+      const r = el.getBoundingClientRect();
+      return {
+        el,
+        x: r.left + r.width / 2,
+        y: r.top + r.height / 2
+      };
+    })
+    .filter(item => item.el !== elements[current]);
 
-  elements.forEach(el => {
-    if (el === current) return;
-
-    const r = el.getBoundingClientRect();
-    const x = r.left + r.width / 2;
-    const y = r.top + r.height / 2;
-
-    const dx = x - ax;
-    const dy = y - ay;
-
-    let primary;
-    let secondary;
-
-    if (direction === "right") {
-      if (dx <= 5) return;
-      primary = dx;
-      secondary = Math.abs(dy);
-    } else if (direction === "left") {
-      if (dx >= -5) return;
-      primary = -dx;
-      secondary = Math.abs(dy);
-    } else if (direction === "down") {
-      if (dy <= 5) return;
-      primary = dy;
-      secondary = Math.abs(dx);
-    } else {
-      if (dy >= -5) return;
-      primary = -dy;
-      secondary = Math.abs(dx);
-    }
-
-    const score = primary + secondary * 2.5;
-
-    if (score < bestScore) {
-      bestScore = score;
-      best = el;
-    }
+  candidates = candidates.filter(item => {
+    if (key === "ArrowRight") return item.x > x + 5;
+    if (key === "ArrowLeft") return item.x < x - 5;
+    if (key === "ArrowDown") return item.y > y + 5;
+    if (key === "ArrowUp") return item.y < y - 5;
+    return false;
   });
 
-  if (best) {
-    best.focus();
-    best.scrollIntoView({
-      behavior: "smooth",
+  candidates.sort((a, b) => {
+    const distance = item =>
+      Math.hypot(item.x - x, item.y - y);
+
+    return distance(a) - distance(b);
+  });
+
+  if (candidates.length) {
+    candidates[0].el.focus();
+    candidates[0].el.scrollIntoView({
       block: "nearest",
+      behavior: "smooth"
+    });
+  }
+});
+
       inline: "nearest"
     });
   }
